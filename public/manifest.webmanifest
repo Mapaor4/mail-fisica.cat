@@ -1,6 +1,6 @@
 {
   "name": "Fisica.cat Mail Dashboard",
-  "short_name": "Mail Fisica",
+  "short_name": "Mail Física",
   "description": "Envia i rep correus electrònics des del domini fisica.cat.",
   "start_url": "/",
   "scope": "/",
