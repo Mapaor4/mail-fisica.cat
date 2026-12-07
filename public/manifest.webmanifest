@@ -1,7 +1,7 @@
 {
-  "name": "Mail Dashboard",
-  "short_name": "Mail",
-  "description": "A minimalistic, modern email dashboard for sending and receiving mail at your custom domain.",
+  "name": "Fisica.cat Mail Dashboard",
+  "short_name": "Mail Fisica",
+  "description": "Envia i rep correus electrònics des del domini fisica.cat.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
