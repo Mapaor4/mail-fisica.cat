@@ -5,6 +5,8 @@
     "selectEmail": "Selecciona un correu per veure'l",
     "from": "De:",
     "to": "Per a:",
+    "cc": "Cc:",
+    "bcc": "Cco:",
     "inbox": {
       "title": "Safata d'entrada",
       "markReadError": "No s'ha pogut marcar el correu com a llegit"
@@ -29,6 +31,8 @@
       "replyTitle": "Respondre al correu",
       "replyNotice": "Aquest correu s'enviarà com a resposta",
       "recipientPlaceholder": "destinatari@exemple.cat",
+      "ccButton": "Cc",
+      "bccButton": "Cco",
       "subject": "Assumpte",
       "subjectPlaceholder": "Escriu l'assumpte",
       "message": "Missatge",
@@ -48,6 +52,10 @@
       "sending": "Enviant...",
       "send": "Enviar correu",
       "attachments": "Fitxers adjunts",
+      "addAttachments": "Afegeix fitxers adjunts",
+      "addMoreAttachments": "Afegeix-ne més",
+      "chooseAttachments": "Tria els fitxers",
+      "attachmentSummary": "S'han seleccionat {count, plural, one {# fitxer adjunt} other {# fitxers adjunts}} · {size} MB de {maxSize} MB.",
       "attachmentLimits": "Màxim {maxFiles} fitxers i {maxSize} MB en total.",
       "removeAttachment": "Elimina {filename}",
       "tooManyAttachments": "Pots adjuntar com a màxim {max} fitxers.",

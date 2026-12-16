@@ -3,7 +3,7 @@
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Header from '@/components/Header';
-import { Send, AlertCircle, CheckCircle, Paperclip, X } from 'lucide-react';
+import { Send, AlertCircle, CheckCircle, Paperclip, Plus, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
   MAX_EMAIL_ATTACHMENT_BYTES,
@@ -21,10 +21,15 @@ function ComposeForm() {
   const fileSizeFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 
   const [to, setTo] = useState('');
+  const [cc, setCc] = useState('');
+  const [bcc, setBcc] = useState('');
+  const [showCc, setShowCc] = useState(false);
+  const [showBcc, setShowBcc] = useState(false);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [htmlBody, setHtmlBody] = useState('');
   const [attachments, setAttachments] = useState<File[]>([]);
+  const [isAttachmentPickerOpen, setIsAttachmentPickerOpen] = useState(false);
   const [messageFormat, setMessageFormat] = useState<MessageFormat>('text');
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -76,6 +81,7 @@ function ComposeForm() {
     }
 
     setAttachments(nextAttachments);
+    setIsAttachmentPickerOpen(false);
     setError(null);
   };
 
@@ -104,6 +110,8 @@ function ComposeForm() {
     try {
       const payload = new FormData();
       payload.set('to', to);
+      if (cc.trim()) payload.set('cc', cc);
+      if (bcc.trim()) payload.set('bcc', bcc);
       payload.set('subject', subject);
 
       if (messageFormat === 'html') {
@@ -142,10 +150,15 @@ function ComposeForm() {
         setSuccess(true);
         // Reset form
         setTo('');
+        setCc('');
+        setBcc('');
+        setShowCc(false);
+        setShowBcc(false);
         setSubject('');
         setBody('');
         setHtmlBody('');
         setAttachments([]);
+        setIsAttachmentPickerOpen(false);
         setIsReply(false);
         setInReplyTo(null);
         setReferences(null);
@@ -184,7 +197,7 @@ function ComposeForm() {
                 setError(t('compose.requiredFields'));
                 break;
               case 'Invalid email address(es)':
-                setError(t('compose.invalidRecipients', { addresses: to }));
+                setError(t('compose.invalidRecipients', { addresses: [to, cc, bcc].filter(Boolean).join(', ') }));
                 break;
               default:
                 setError(t('compose.sendError'));
@@ -216,9 +229,23 @@ function ComposeForm() {
 
             {/* To Field */}
             <div>
-              <label htmlFor="to" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                {t('to')}
-              </label>
+              <div className="mb-2 flex items-center justify-between">
+                <label htmlFor="to" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {t('to')}
+                </label>
+                <div className="flex gap-3 text-sm">
+                  {!showCc && (
+                    <button type="button" onClick={() => setShowCc(true)} disabled={isSending} className="text-blue-600 hover:underline dark:text-blue-400">
+                      {t('compose.ccButton')}
+                    </button>
+                  )}
+                  {!showBcc && (
+                    <button type="button" onClick={() => setShowBcc(true)} disabled={isSending} className="text-blue-600 hover:underline dark:text-blue-400">
+                      {t('compose.bccButton')}
+                    </button>
+                  )}
+                </div>
+              </div>
               <input
                 id="to"
                 type="text"
@@ -228,9 +255,19 @@ function ComposeForm() {
                 className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400"
                 disabled={isSending}
               />
-              {/* <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                Separate multiple recipients with commas (,) or semicolons (;)
-              </p> */}
+
+              {showCc && (
+                <div className="mt-3">
+                  <label htmlFor="cc" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{t('cc')}</label>
+                  <input id="cc" type="text" value={cc} onChange={(e) => setCc(e.target.value)} placeholder={t('compose.recipientPlaceholder')} className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400" disabled={isSending} />
+                </div>
+              )}
+              {showBcc && (
+                <div className="mt-3">
+                  <label htmlFor="bcc" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{t('bcc')}</label>
+                  <input id="bcc" type="text" value={bcc} onChange={(e) => setBcc(e.target.value)} placeholder={t('compose.recipientPlaceholder')} className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400" disabled={isSending} />
+                </div>
+              )}
             </div>
 
             {/* Subject Field */}
@@ -308,25 +345,58 @@ function ComposeForm() {
 
             {/* Attachments */}
             <div className="space-y-3">
-              <div>
-                <label htmlFor="attachments" className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                  {t('compose.attachments')}
-                </label>
-                <input
-                  id="attachments"
-                  type="file"
-                  multiple
-                  onChange={handleAttachmentsChange}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                {attachments.length > 0 && (
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    {t('compose.attachmentSummary', {
+                      count: attachments.length,
+                      size: fileSizeFormatter.format(
+                        attachments.reduce((total, attachment) => total + attachment.size, 0) / (1024 * 1024)
+                      ),
+                      maxSize: MAX_EMAIL_ATTACHMENT_BYTES / (1024 * 1024),
+                    })}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setIsAttachmentPickerOpen((open) => !open)}
                   disabled={isSending}
-                  className="block w-full text-sm text-gray-700 file:mr-4 file:rounded-lg file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:font-medium file:text-blue-700 hover:file:bg-blue-100 dark:text-gray-300 dark:file:bg-blue-900/30 dark:file:text-blue-300"
-                />
-                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                  {t('compose.attachmentLimits', {
-                    maxFiles: MAX_EMAIL_ATTACHMENT_COUNT,
-                    maxSize: MAX_EMAIL_ATTACHMENT_BYTES / (1024 * 1024),
-                  })}
-                </p>
+                  aria-expanded={isAttachmentPickerOpen}
+                  aria-controls="attachment-picker"
+                  className="inline-flex items-center gap-2 rounded-lg border border-dashed border-gray-300 px-4 py-2 text-sm font-medium text-blue-700 transition-colors hover:border-blue-400 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-blue-300 dark:hover:border-blue-500 dark:hover:bg-blue-900/20"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <span>
+                    {isAttachmentPickerOpen
+                      ? t('compose.chooseAttachments')
+                      : attachments.length > 0
+                        ? t('compose.addMoreAttachments')
+                        : t('compose.addAttachments')}
+                  </span>
+                </button>
               </div>
+
+              {isAttachmentPickerOpen && (
+                <div id="attachment-picker" className="rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+                  <label htmlFor="attachments" className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    {t('compose.attachments')}
+                  </label>
+                  <input
+                    id="attachments"
+                    type="file"
+                    multiple
+                    onChange={handleAttachmentsChange}
+                    disabled={isSending}
+                    className="block w-full text-sm text-gray-700 file:mr-4 file:rounded-lg file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:font-medium file:text-blue-700 hover:file:bg-blue-100 dark:text-gray-300 dark:file:bg-blue-900/30 dark:file:text-blue-300"
+                  />
+                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    {t('compose.attachmentLimits', {
+                      maxFiles: MAX_EMAIL_ATTACHMENT_COUNT,
+                      maxSize: MAX_EMAIL_ATTACHMENT_BYTES / (1024 * 1024),
+                    })}
+                  </p>
+                </div>
+              )}
 
               {attachments.length > 0 && (
                 <ul className="space-y-2" aria-label={t('compose.attachments')}>
