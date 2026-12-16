@@ -91,6 +91,42 @@ export async function GET(request: NextRequest) {
   }
 }
 
+// DELETE endpoint to remove an email owned by the authenticated user
+export async function DELETE(request: NextRequest) {
+  try {
+    const { data: session, error: authError } = await auth.getSession();
+
+    if (authError || !session?.user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const body = await request.json();
+    const id = body?.id;
+    if (typeof id !== 'string' || !id) {
+      return NextResponse.json({ error: 'Missing required field: id' }, { status: 400 });
+    }
+
+    const deletedRows = await sql`
+      DELETE FROM public.emails
+      WHERE id = ${id}
+        AND user_id = ${session.user.id}
+      RETURNING id
+    `;
+
+    if (deletedRows.length === 0) {
+      return NextResponse.json({ error: 'Email not found' }, { status: 404 });
+    }
+
+    return NextResponse.json({ success: true }, { status: 200 });
+  } catch (error) {
+    console.error('Delete email error:', error);
+    return NextResponse.json(
+      { error: 'Failed to delete email' },
+      { status: 500 }
+    );
+  }
+}
+
 // PATCH endpoint to mark email as read
 export async function PATCH(request: NextRequest) {
   try {
@@ -110,22 +146,30 @@ export async function PATCH(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { id, is_read } = body;
+    const { id, is_read, is_pinned } = body;
 
-    if (!id || typeof is_read !== 'boolean') {
+    if (typeof id !== 'string' || !id || (typeof is_read !== 'boolean' && typeof is_pinned !== 'boolean')) {
       return NextResponse.json(
-        { error: 'Missing required fields: id and is_read (boolean)' },
+        { error: 'Missing required fields: id and either is_read or is_pinned (boolean)' },
         { status: 400 }
       );
     }
 
-    const updatedRows = await sql`
-      UPDATE public.emails
-      SET is_read = ${is_read}
-      WHERE id = ${id}
-        AND user_id = ${session.user.id}
-      RETURNING *
-    `;
+    const updatedRows = typeof is_read === 'boolean'
+      ? await sql`
+          UPDATE public.emails
+          SET is_read = ${is_read}
+          WHERE id = ${id}
+            AND user_id = ${session.user.id}
+          RETURNING *
+        `
+      : await sql`
+          UPDATE public.emails
+          SET is_pinned = ${is_pinned}
+          WHERE id = ${id}
+            AND user_id = ${session.user.id}
+          RETURNING *
+        `;
 
     const data = updatedRows[0];
 

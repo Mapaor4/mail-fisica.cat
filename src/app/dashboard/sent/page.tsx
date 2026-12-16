@@ -48,6 +48,25 @@ export default function SentPage() {
     setShowEmailList(true); // Show list when closing email on mobile
   };
 
+  const handleDeleteEmail = (email: Email) => {
+    setEmails((currentEmails) => currentEmails.filter((currentEmail) => currentEmail.id !== email.id));
+    handleCloseEmail();
+  };
+
+  const handleMarkEmailUnread = (email: Email) => {
+    setEmails((currentEmails) => currentEmails.map((currentEmail) =>
+      currentEmail.id === email.id ? { ...currentEmail, is_read: false } : currentEmail
+    ));
+    handleCloseEmail();
+  };
+
+  const handlePinChange = (email: Email) => {
+    setEmails((currentEmails) => currentEmails.map((currentEmail) =>
+      currentEmail.id === email.id ? email : currentEmail
+    ));
+    setSelectedEmail(email);
+  };
+
   if (isLoading) {
     return (
       <div className="flex flex-col h-full">
@@ -87,6 +106,9 @@ export default function SentPage() {
             <EmailDetail 
               email={selectedEmail}
               onClose={handleCloseEmail}
+              onDelete={handleDeleteEmail}
+              onMarkUnread={handleMarkEmailUnread}
+              onPinChange={handlePinChange}
             />
           ) : (
             <div className="flex items-center justify-center h-full text-gray-500 dark:text-gray-400">
