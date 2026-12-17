@@ -66,6 +66,35 @@ export default function EmailDetail({ email, threadMessages = [], onClose, onDel
   const hasAttachments = email.attachments && email.attachments.length > 0;
   const htmlBodyHasMarkup = Boolean(email.html_body && /<\/?[a-z][^>]*>/i.test(email.html_body));
   const plainTextBody = !htmlBodyHasMarkup && email.html_body ? email.html_body : email.body;
+  const previousMessages = threadMessages
+    .filter((message) => message.id !== email.id)
+    .sort((a, b) => new Date(b.received_at || b.sent_at || b.created_at).getTime() - new Date(a.received_at || a.sent_at || a.created_at).getTime());
+  const renderNestedMessages = (index: number): React.ReactNode => {
+    const message = previousMessages[index];
+    if (!message) return null;
+
+    const messageDate = message.received_at || message.sent_at || message.created_at;
+    return (
+      <details key={message.id} className="rounded-lg border border-gray-200 dark:border-gray-700">
+        <summary className="cursor-pointer px-4 py-3 text-sm text-gray-700 dark:text-gray-300">
+          <span className="font-medium">{message.from_email}</span>
+          <span className="ml-2 text-gray-500 dark:text-gray-400">
+            {format(new Date(messageDate), 'PPpp', { locale: dateLocale })}
+          </span>
+        </summary>
+        <div className="border-t border-gray-200 px-4 py-3 text-sm text-gray-800 dark:border-gray-700 dark:text-gray-200">
+          <p className="whitespace-pre-wrap">{message.body || message.html_body || ''}</p>
+          {index + 1 < previousMessages.length && (
+            <div className="ml-3 mt-3 border-l border-gray-200 pl-3 dark:border-gray-700">
+              {renderNestedMessages(index + 1)}
+            </div>
+          )}
+        </div>
+      </details>
+    );
+  };
+  const replyEmail = [...threadMessages].reverse().find((message) => message.type === 'incoming')
+    ?? (email.type === 'incoming' ? email : null);
 
   const handleDelete = async () => {
     setIsDeleting(true);
@@ -138,13 +167,14 @@ export default function EmailDetail({ email, threadMessages = [], onClose, onDel
   };
 
   const handleReply = () => {
-    // Create query params for the compose page
+    if (!replyEmail) return;
+
     const params = new URLSearchParams({
-      replyTo: email.id,
-      to: email.from_email,
-      subject: email.subject.startsWith('Re:') ? email.subject : `Re: ${email.subject}`,
-      ...(email.message_id && { inReplyTo: email.message_id }),
-      ...(email.references && { references: email.references }),
+      replyTo: replyEmail.id,
+      to: replyEmail.from_email,
+      subject: replyEmail.subject.startsWith('Re:') ? replyEmail.subject : `Re: ${replyEmail.subject}`,
+      ...(replyEmail.message_id && { inReplyTo: replyEmail.message_id }),
+      ...(replyEmail.references && { references: replyEmail.references }),
     });
     
     router.push(`/dashboard/compose?${params.toString()}`);
@@ -180,7 +210,7 @@ export default function EmailDetail({ email, threadMessages = [], onClose, onDel
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {email.type === 'incoming' && (
+            {replyEmail && (
               <button
                 onClick={handleReply}
                 className="p-2 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors"
@@ -293,19 +323,11 @@ export default function EmailDetail({ email, threadMessages = [], onClose, onDel
             {renderPlainTextWithLinks(plainTextBody ?? '')}
           </div>
         )}
-        {threadMessages.filter((message) => message.id !== email.id).map((message) => (
-          <details key={message.id} className="mt-3 rounded-lg border border-gray-200 dark:border-gray-700">
-            <summary className="cursor-pointer px-4 py-3 text-sm text-gray-700 dark:text-gray-300">
-              <span className="font-medium">{message.from_email}</span>
-              <span className="ml-2 text-gray-500 dark:text-gray-400">
-                {format(new Date(message.received_at || message.sent_at || message.created_at), 'PPpp', { locale: dateLocale })}
-              </span>
-            </summary>
-            <div className="whitespace-pre-wrap border-t border-gray-200 px-4 py-3 text-sm text-gray-800 dark:border-gray-700 dark:text-gray-200">
-              {message.body || message.html_body || ''}
-            </div>
-          </details>
-        ))}
+        {previousMessages.length > 0 && (
+          <div className="mt-4">
+            {renderNestedMessages(0)}
+          </div>
+        )}
       </div>
     </div>
   );
