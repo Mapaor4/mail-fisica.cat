@@ -8,6 +8,40 @@ import { useState } from 'react';
 import { MoreVertical, Paperclip, Reply, Download, Trash2, Mail, Pin } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
+
+function renderPlainTextWithLinks(text: string) {
+  const urlPattern = /https?:\/\/[^\s<>"']+|www\.[^\s<>"']+/gi;
+  const parts: React.ReactNode[] = [];
+  let lastIndex = 0;
+
+  for (const match of text.matchAll(urlPattern)) {
+    const rawUrl = match[0];
+    const trailingPunctuation = rawUrl.match(/[.,!?;:)]*$/)?.[0] ?? '';
+    const url = rawUrl.slice(0, rawUrl.length - trailingPunctuation.length);
+    const start = match.index ?? 0;
+
+    if (start > lastIndex) parts.push(text.slice(lastIndex, start));
+    if (url) {
+      parts.push(
+        <a
+          key={start}
+          href={url.startsWith('www.') ? `https://${url}` : url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-blue-600 underline hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+        >
+          {url}
+        </a>
+      );
+    }
+    if (trailingPunctuation) parts.push(trailingPunctuation);
+    lastIndex = start + rawUrl.length;
+  }
+
+  if (lastIndex < text.length) parts.push(text.slice(lastIndex));
+  return parts;
+}
+
 interface EmailDetailProps {
   email: Email;
   onClose: () => void;
@@ -29,6 +63,8 @@ export default function EmailDetail({ email, onClose, onDelete, onMarkUnread, on
   const sizeFormatter = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const dateStr = email.received_at || email.sent_at || email.created_at;
   const hasAttachments = email.attachments && email.attachments.length > 0;
+  const htmlBodyHasMarkup = Boolean(email.html_body && /<\/?[a-z][^>]*>/i.test(email.html_body));
+  const plainTextBody = !htmlBodyHasMarkup && email.html_body ? email.html_body : email.body;
 
   const handleDelete = async () => {
     setIsDeleting(true);
@@ -246,14 +282,14 @@ export default function EmailDetail({ email, onClose, onDelete, onMarkUnread, on
 
       {/* Body */}
       <div className="flex-1 overflow-auto px-4 sm:px-6 py-3 sm:py-4">
-        {email.html_body ? (
+        {htmlBodyHasMarkup ? (
           <div
             className="prose prose-sm max-w-none dark:prose-invert dark:text-gray-300!"
-            dangerouslySetInnerHTML={{ __html: email.html_body }}
+            dangerouslySetInnerHTML={{ __html: email.html_body ?? '' }}
           />
         ) : (
           <div className="whitespace-pre-wrap text-gray-800 dark:text-gray-200">
-            {email.body}
+            {renderPlainTextWithLinks(plainTextBody ?? '')}
           </div>
         )}
       </div>
