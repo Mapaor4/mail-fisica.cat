@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense, useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { upload } from '@vercel/blob/client';
 import { useTranslations } from 'next-intl';
@@ -17,6 +17,7 @@ const ACTIVE_ATTEMPT = 'mail.active-send-attempt';
 const blocked = (status: string) => !['rejected', 'failed'].includes(status);
 
 function ComposeForm() {
+  const router = useRouter();
   const t = useTranslations('Mail');
   const params = useSearchParams();
   const actionParam = params.get('action');
@@ -36,6 +37,7 @@ function ComposeForm() {
   const [messageFormat, setMessageFormat] = useState<'text' | 'html'>('text');
   const [files, setFiles] = useState<File[]>([]);
   const [isAttachmentPickerOpen, setIsAttachmentPickerOpen] = useState(false);
+  const [ownEmail, setOwnEmail] = useState('');
   const fileSizeFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
   const [attempt, setAttempt] = useState<SendAttempt | null>(null);
   const [checking, setChecking] = useState(true);
@@ -46,6 +48,17 @@ function ComposeForm() {
   const busy = useRef(false);
   const frozen = useRef<{ signature: string; id: string; resendOf?: string; confirmDuplicateRisk?: true } | null>(null);
   const uploads = useRef(new Map<File, { id: string; pathname: string; uploaded: boolean; ready: boolean }>());
+  const isSendingToSelf = Boolean(ownEmail) && [to, cc, bcc].some(value =>
+    value.split(/[;,]/).some(address => address.trim().toLowerCase() === ownEmail.toLowerCase()),
+  );
+
+  useEffect(() => {
+    let active = true;
+    void fetch('/api/forwarding').then(response => response.ok ? response.json() : null)
+      .then(data => { if (active && typeof data?.email === 'string') setOwnEmail(data.email.trim()); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -70,7 +83,7 @@ function ComposeForm() {
           if (active) {
             frozen.current = null;
             uploads.current.clear();
-            setAttempt(null); setError(''); setSuccess(true);
+            router.push('/dashboard/sent');
           }
         } else if (active) { setAttempt(data.attempt); setError(''); }
       } catch {
@@ -81,7 +94,7 @@ function ComposeForm() {
     }
     void recover();
     return () => { active = false; };
-  }, [t, statusRefresh]);
+  }, [router, t, statusRefresh]);
 
   async function send(resend = false) {
     if (busy.current || checking || (attempt && blocked(attempt.status) && !resend)) return;
@@ -204,7 +217,8 @@ function ComposeForm() {
         sessionStorage.removeItem(ACTIVE_ATTEMPT);
         setTo(''); setCc(''); setBcc(''); setShowCc(false); setShowBcc(false);
         setSubject(''); setBody(''); setHtmlBody(''); setFiles([]); setIsAttachmentPickerOpen(false);
-        uploads.current.clear(); frozen.current = null; setAttempt(null); setSuccess(true);
+        uploads.current.clear(); frozen.current = null; setAttempt(null);
+        router.push('/dashboard/sent');
       } else {
         setError(t(['partial', 'partially-accepted'].includes(data.attempt.status) ? 'compose.partialWarning' : blocked(data.attempt.status) ? 'compose.unresolvedWarning' : 'compose.sendError'));
       }
@@ -234,6 +248,7 @@ function ComposeForm() {
               </div>
             </div>
             <input id="to" className={inputClass} value={to} onChange={e => setTo(e.target.value)} placeholder={t('compose.recipientPlaceholder')} />
+            {isSendingToSelf && <p role="status" className="mt-2 text-sm text-amber-700 dark:text-amber-300">{t('compose.selfRecipientWarning')}</p>}
             {showCc && <div className="mt-3"><label htmlFor="cc" className={labelClass}>{t('cc')}</label><input id="cc" className={inputClass} value={cc} onChange={e => setCc(e.target.value)} placeholder={t('compose.recipientPlaceholder')} /></div>}
             {showBcc && <div className="mt-3"><label htmlFor="bcc" className={labelClass}>{t('bcc')}</label><input id="bcc" className={inputClass} value={bcc} onChange={e => setBcc(e.target.value)} placeholder={t('compose.recipientPlaceholder')} /></div>}
           </div>
