@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { format, formatDistanceToNow } from 'date-fns';
 import { ca, enUS, es } from 'date-fns/locale';
-import { Archive, ArrowLeft, ChevronDown, ChevronUp, Download, Forward, Mail, MailOpen, MoreVertical, Paperclip, Pin, Reply, ReplyAll, RotateCcw, Trash2 } from 'lucide-react';
+import { Archive, ArrowLeft, ChevronsDown, ChevronsUp, Download, Forward, Mail, MailOpen, MoreVertical, Paperclip, Pin, Reply, ReplyAll, RotateCcw, Trash2 } from 'lucide-react';
 
 import Header from '@/components/Header';
 import MailHtmlFrame from '@/components/MailHtmlFrame';
@@ -32,6 +32,31 @@ const composeLink = (action: string, message: Email, to = '', cc = '') => {
   if (cc) query.set('cc', cc);
   return `/dashboard/compose?${query}`;
 };
+
+function RecipientLine({ text }: { text: string }) {
+  const textRef = useRef<HTMLSpanElement>(null);
+  const [isOverflowing, setIsOverflowing] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
+
+  useEffect(() => {
+    const element = textRef.current;
+    if (!element) return;
+
+    const measure = () => {
+      if (!isExpanded) setIsOverflowing(element.scrollWidth > element.clientWidth);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [isExpanded, text]);
+
+  const className = `block text-xs text-gray-600 dark:text-gray-400 ${isExpanded ? 'whitespace-normal wrap-break-word' : 'truncate'}`;
+  const content = <span ref={textRef} className={className}>{text}</span>;
+
+  if (!isOverflowing) return content;
+  return <button type="button" className="block w-full text-left" aria-expanded={isExpanded} onClick={() => setIsExpanded(value => !value)}>{content}</button>;
+}
 
 export default function MailboxView({ folder, headerProps }: { folder: Folder; headerProps?: Partial<ComponentProps<typeof Header>> }) {
   const t = useTranslations('Mail');
@@ -343,7 +368,7 @@ export default function MailboxView({ folder, headerProps }: { folder: Folder; h
                 <div className="flex items-start gap-2 px-4 py-2 sm:px-6">
                   <button type="button" className="min-w-0 flex-1 text-left" aria-expanded={isExpanded} onClick={() => setExpanded(old => { const next = new Set(old); if (next.has(message.id)) next.delete(message.id); else next.add(message.id); return next; })}>
                     <span className="flex items-center gap-2"><span className="min-w-0 truncate text-sm font-semibold text-gray-900 dark:text-white">{message.from_email}</span>{message.is_pinned && <Pin className="h-3.5 w-3.5 shrink-0 fill-current text-blue-600 dark:text-blue-400" aria-label={t('detail.pinned')} />}</span>
-                    <span className="block truncate text-xs text-gray-600 dark:text-gray-400">{t('to')} {message.to_email}{message.cc_email ? ` · ${t('cc')} ${message.cc_email}` : ''}</span>
+                    <RecipientLine text={`${t('to')} ${message.to_email}${message.cc_email ? ` · ${t('cc')} ${message.cc_email}` : ''}`} />
                     <span className="mt-1 block truncate text-xs text-gray-500 dark:text-gray-400">{format(new Date(message.original_date || message.received_at || message.sent_at || message.created_at), 'PPpp', { locale: dateLocale })} · {t(message.is_read ? 'conversation.read' : 'conversation.unreadStatus')}</span>
                     {!isExpanded && <span className="mt-2 block truncate text-sm text-gray-600 dark:text-gray-400">{message.body || t('conversation.noPreview')}</span>}
                   </button>
@@ -367,7 +392,7 @@ export default function MailboxView({ folder, headerProps }: { folder: Folder; h
                         {message.folder === 'trash' && <button type="button" className={dangerItem} disabled={busy} onClick={() => run(() => void changeMessage(message))}><Trash2 className="h-4 w-4" />{t('conversation.deleteMessage')}</button>}
                       </div>}
                     </div>
-                    <button type="button" className={iconButton} onClick={() => setExpanded(old => { const next = new Set(old); if (next.has(message.id)) next.delete(message.id); else next.add(message.id); return next; })} aria-label={isExpanded ? t('detail.close') : t('conversation.messageNumber', { count: index + 1 })} aria-expanded={isExpanded}>{isExpanded ? <ChevronUp className="h-[18px] w-[18px]" /> : <ChevronDown className="h-[18px] w-[18px]" />}</button>
+                    <button type="button" className={iconButton} onClick={() => setExpanded(old => { const next = new Set(old); if (next.has(message.id)) next.delete(message.id); else next.add(message.id); return next; })} aria-label={isExpanded ? t('detail.close') : t('conversation.messageNumber', { count: index + 1 })} aria-expanded={isExpanded}>{isExpanded ? <ChevronsDown className="h-[18px] w-[18px]" /> : <ChevronsUp className="h-[18px] w-[18px]" />}</button>
                   </div>
                 </div>
                 {isExpanded && <div className="px-4 py-4 sm:px-6">
