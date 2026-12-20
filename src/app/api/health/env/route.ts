@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { neon } from '@neondatabase/serverless';
 import { NextRequest, NextResponse } from 'next/server';
 import { isPushConfigured } from '@/lib/push';
+import { findAliasWebhookUrl } from '@/lib/mail/webhook-endpoints';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -148,7 +149,7 @@ async function verifyCloudflare(): Promise<{
       return {
         token: { status: 'valid' },
         zone: { status: 'valid', message: 'Cloudflare token can read DNS records in this zone; DNS edit permission was not tested' },
-        adminDns: checkAdminForwardEmailDns(records, apexDomain),
+        adminDns: await checkAdminForwardEmailDns(records, apexDomain),
         spf: checkSpfDns(records, apexDomain),
         dkim,
         dmarc,
@@ -210,7 +211,7 @@ async function verifyCloudflare(): Promise<{
   }
 }
 
-function checkAdminForwardEmailDns(records: unknown[], apexDomain: string): EnvCheck {
+async function checkAdminForwardEmailDns(records: unknown[], apexDomain: string): Promise<EnvCheck> {
   const normalizedApex = (apexDomain.endsWith('.') ? apexDomain.slice(0, -1) : apexDomain).toLowerCase();
   const adminRecords: string[][] = [];
 
@@ -246,13 +247,22 @@ function checkAdminForwardEmailDns(records: unknown[], apexDomain: string): EnvC
     return { status: 'warning', message: 'Multiple admin ForwardEmail TXT records exist; remove the old manual record after app signup' };
   }
 
-  const expectedWebhook = `${process.env.NEXT_PUBLIC_SITE_URL || 'https://mail.example.com'}/api/webhooks/incomingMail`;
+  let expectedWebhook: string | null;
+  try {
+    expectedWebhook = await findAliasWebhookUrl('admin');
+  } catch {
+    return { status: 'unverified', message: 'Neon database verification request failed' };
+  }
+  // Health checks must never provision a token or change the delivery configuration.
+  if (!expectedWebhook) {
+    return { status: 'warning', message: 'The admin alias has no stored per-user webhook endpoint; run the admin webhook DNS migration' };
+  }
   if (adminRecords[0].includes(expectedWebhook)) return { status: 'valid' };
   if (adminRecords[0].some((target) => {
     const normalizedTarget = target.toLowerCase();
     return normalizedTarget.startsWith('https://') || normalizedTarget.startsWith('http://');
   })) {
-    return { status: 'warning', message: 'The admin TXT webhook URL does not match the configured site URL' };
+    return { status: 'warning', message: 'The admin TXT webhook URL does not match the admin-owned per-user endpoint; run the admin webhook DNS migration' };
   }
   return { status: 'warning', message: 'The admin TXT only contains the manual forward; it has no app webhook' };
 }
@@ -659,13 +669,22 @@ async function verifySiteUrl(): Promise<EnvCheck> {
 
 async function verifyNeonDatabase(): Promise<Record<string, EnvCheck>> {
   const databaseUrl = (process.env.NEON_DATABASE_URL || process.env.DATABASE_URL)?.trim();
-  const notChecked = { status: 'not_applicable' as const };
-  const emptyChecks = {
-    'public.emails': notChecked,
-    'public.profiles': notChecked,
-    'public.push_subscriptions': notChecked,
-    adminUserExists: notChecked,
-  };
+  const tableNames = [
+    'public.emails',
+    'public.profiles',
+    'public.push_subscriptions',
+    'public.conversations',
+    'public.conversation_redirects',
+    'public.email_references',
+    'public.mail_delivery_keys',
+    'public.mail_webhook_endpoints',
+    'public.mail_attachments',
+    'public.email_attachments',
+    'public.mail_cleanup',
+    'public.mail_send_attempts',
+    'public.mail_send_attachments',
+  ] as const;
+  const emptyChecks = Object.fromEntries(tableNames.map((name) => [name, { status: 'not_applicable' as const }])) as Record<string, EnvCheck>;
   if (!databaseUrl) return { NEON_DATABASE_URL: { status: 'missing' }, ...emptyChecks };
 
   try {
@@ -682,77 +701,42 @@ async function verifyNeonDatabase(): Promise<Record<string, EnvCheck>> {
     const tableRows = await sql`SELECT
       to_regclass('public.emails') IS NOT NULL AS emails_exists,
       to_regclass('public.profiles') IS NOT NULL AS profiles_exists,
-      to_regclass('public.push_subscriptions') IS NOT NULL AS push_subscriptions_exists`;
+      to_regclass('public.push_subscriptions') IS NOT NULL AS push_subscriptions_exists,
+      to_regclass('public.conversations') IS NOT NULL AS conversations_exists,
+      to_regclass('public.conversation_redirects') IS NOT NULL AS conversation_redirects_exists,
+      to_regclass('public.email_references') IS NOT NULL AS email_references_exists,
+      to_regclass('public.mail_delivery_keys') IS NOT NULL AS mail_delivery_keys_exists,
+      to_regclass('public.mail_webhook_endpoints') IS NOT NULL AS mail_webhook_endpoints_exists,
+      to_regclass('public.mail_attachments') IS NOT NULL AS mail_attachments_exists,
+      to_regclass('public.email_attachments') IS NOT NULL AS email_attachments_exists,
+      to_regclass('public.mail_cleanup') IS NOT NULL AS mail_cleanup_exists,
+      to_regclass('public.mail_send_attempts') IS NOT NULL AS mail_send_attempts_exists,
+      to_regclass('public.mail_send_attachments') IS NOT NULL AS mail_send_attachments_exists`;
     const tables = tableRows[0] as Record<string, boolean> | undefined;
-    const tableChecks: Record<string, EnvCheck> = {
-      'public.emails': tables?.emails_exists
-        ? { status: 'valid' }
-        : { status: 'missing', message: 'Required application table public.emails is missing' },
-      'public.profiles': tables?.profiles_exists
-        ? { status: 'valid' }
-        : { status: 'missing', message: 'Required application table public.profiles is missing' },
-      'public.push_subscriptions': tables?.push_subscriptions_exists
-        ? { status: 'valid' }
-        : { status: 'missing', message: 'Required application table public.push_subscriptions is missing' },
-      adminUserExists: notChecked,
-    };
-
-    if (!tables?.profiles_exists || !tables.emails_exists || !tables.push_subscriptions_exists) {
+    const tableChecks: Record<string, EnvCheck> = Object.fromEntries(
+      tableNames.map((name) => {
+        const key = `${name.slice('public.'.length)}_exists`;
+        return [name, tables?.[key]
+          ? { status: 'valid' }
+          : { status: 'missing', message: `Required application table ${name} is missing` }];
+      }),
+    );
+    if (tableNames.some((name) => tableChecks[name].status === 'missing')) {
       return {
         NEON_DATABASE_URL: { status: 'invalid', message: 'Required application tables are missing' },
         ...tableChecks,
       };
     }
 
-    const rows = await sql`SELECT
-      COALESCE((SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass('public.profiles')), false) AS profiles_rls_enabled,
-      COALESCE((SELECT relrowsecurity FROM pg_class WHERE oid = to_regclass('public.emails')), false) AS emails_rls_enabled,
-      EXISTS (SELECT 1 FROM public.profiles WHERE role = 'admin') AS admin_exists,
-      EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'profiles' AND policyname = 'Users can read own profile' AND cmd = 'SELECT') AS profiles_select_policy_exists,
-      EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'profiles' AND policyname = 'Users can update own profile' AND cmd = 'UPDATE') AS profiles_update_policy_exists,
-      EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'profiles' AND policyname = 'Users can insert own profile' AND cmd = 'INSERT') AS profiles_insert_policy_exists,
-      CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated')
-        THEN has_table_privilege('authenticated', 'public.profiles', 'SELECT,INSERT,UPDATE') ELSE false END AS authenticated_profiles_access,
-      CASE WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated')
-        THEN has_table_privilege('authenticated', 'public.emails', 'SELECT,INSERT,UPDATE') ELSE false END AS authenticated_emails_access,
-      EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'emails' AND policyname = 'Users can read own emails' AND cmd = 'SELECT') AS emails_select_policy_exists,
-      EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'emails' AND policyname = 'Users can insert own emails' AND cmd = 'INSERT') AS emails_insert_policy_exists,
-      EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'emails' AND policyname = 'Users can update own emails' AND cmd = 'UPDATE') AS emails_update_policy_exists,
-      has_table_privilege(current_user, 'public.profiles', 'INSERT,UPDATE') AS profiles_editable,
-      has_table_privilege(current_user, 'public.emails', 'INSERT,UPDATE') AS emails_editable`;
-    const result = rows[0] as Record<string, boolean> | undefined;
-    const adminCheck: EnvCheck = result?.admin_exists
-      ? { status: 'valid' }
-      : { status: 'warning', message: 'No user with the admin role exists' };
-    const checkedTables = { ...tableChecks, adminUserExists: adminCheck };
-
-    if (!result?.profiles_rls_enabled || !result.emails_rls_enabled) {
-      return { NEON_DATABASE_URL: { status: 'invalid', message: 'Row-level security is not enabled on profiles and emails' }, ...checkedTables };
-    }
-    if (
-      !result.profiles_select_policy_exists || !result.profiles_update_policy_exists ||
-      !result.profiles_insert_policy_exists || !result.emails_select_policy_exists ||
-      !result.emails_insert_policy_exists || !result.emails_update_policy_exists
-    ) {
-      return { NEON_DATABASE_URL: { status: 'invalid', message: 'Required row-level security policies are missing' }, ...checkedTables };
-    }
-    if (!result.authenticated_profiles_access || !result.authenticated_emails_access) {
-      return { NEON_DATABASE_URL: { status: 'invalid', message: 'The authenticated Data API role lacks required table grants' }, ...checkedTables };
-    }
     return {
-      NEON_DATABASE_URL: result.profiles_editable && result.emails_editable
-        ? { status: 'valid', message: 'Database connection, schema, RLS, and INSERT/UPDATE grants verified; no write was attempted' }
-        : { status: 'invalid', message: 'Database role cannot insert and update application data' },
-      ...checkedTables,
+      NEON_DATABASE_URL: { status: 'valid', message: 'Database connection and required tables verified' },
+      ...tableChecks,
     };
   } catch {
     const unavailable = { status: 'unverified' as const, message: 'Neon database verification request failed' };
     return {
       NEON_DATABASE_URL: unavailable,
-      'public.emails': unavailable,
-      'public.profiles': unavailable,
-      'public.push_subscriptions': unavailable,
-      adminUserExists: unavailable,
+      ...Object.fromEntries(tableNames.map((name) => [name, unavailable])),
     };
   }
 }
@@ -785,6 +769,10 @@ export async function GET(request: NextRequest) {
   const checks: Record<string, EnvCheck> = {
     NEXT_PUBLIC_APEX_DOMAIN: configuredEnv('NEXT_PUBLIC_APEX_DOMAIN', () => isValidDomain('NEXT_PUBLIC_APEX_DOMAIN')),
     NEXT_PUBLIC_SITE_URL: siteUrl,
+    CRON_SECRET: configuredEnv('CRON_SECRET', undefined, process.env.CRON_SECRET?.trim().length === 64),
+    BLOB_READ_WRITE_TOKEN: configuredEnv('BLOB_READ_WRITE_TOKEN', undefined, true),
+    BLOB_WEBHOOK_PUBLIC_KEY: configuredEnv('BLOB_WEBHOOK_PUBLIC_KEY', undefined, true),
+    BLOB_STORE_ID: configuredEnv('BLOB_STORE_ID', undefined, true),
     SMTP2GO_API_KEY: smtp2go,
     RESEND_API_KEY: resendApiKey,
     CLOUDFLARE_API_KEY: cloudflare.token,
@@ -815,7 +803,16 @@ export async function GET(request: NextRequest) {
     emailsTable: neonDatabaseChecks['public.emails'],
     profilesTable: neonDatabaseChecks['public.profiles'],
     pushSubscriptionsTable: neonDatabaseChecks['public.push_subscriptions'],
-    adminUserExists: neonDatabaseChecks.adminUserExists,
+    mailWebhookEndpointsTable: neonDatabaseChecks['public.mail_webhook_endpoints'],
+    conversationsTable: neonDatabaseChecks['public.conversations'],
+    conversationRedirectsTable: neonDatabaseChecks['public.conversation_redirects'],
+    emailReferencesTable: neonDatabaseChecks['public.email_references'],
+    mailDeliveryKeysTable: neonDatabaseChecks['public.mail_delivery_keys'],
+    mailAttachmentsTable: neonDatabaseChecks['public.mail_attachments'],
+    emailAttachmentsTable: neonDatabaseChecks['public.email_attachments'],
+    mailCleanupTable: neonDatabaseChecks['public.mail_cleanup'],
+    mailSendAttemptsTable: neonDatabaseChecks['public.mail_send_attempts'],
+    mailSendAttachmentsTable: neonDatabaseChecks['public.mail_send_attachments'],
   };
 
   const statuses = [...Object.values(checks), ...Object.values(otherChecks)].map(({ status }) => status);
