@@ -38,17 +38,19 @@ export function renderMailHtmlWithInlineImages(email: Pick<Email, 'id' | 'html_b
       img.removeAttribute('src');
     }
   }
-  return document.body.innerHTML;
+  return [...document.head.querySelectorAll('style')].map(style => style.outerHTML).join('') + document.body.innerHTML;
 }
 
 export default function MailHtmlFrame({ email, title, className }: {
-  email: Pick<Email, 'id' | 'html_body' | 'attachments'>;
+  email: Pick<Email, 'id' | 'html_body' | 'html_display_mode' | 'attachments'>;
   title: string;
   className?: string;
 }) {
   const [html, setHtml] = useState('');
   const [isDark, setIsDark] = useState(false);
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const stopObserving = useRef<() => void>(() => {});
+  useEffect(() => () => stopObserving.current(), []);
   useEffect(() => { setHtml(renderMailHtmlWithInlineImages(email)); }, [email]);
   useEffect(() => {
     const root = document.documentElement;
@@ -58,28 +60,32 @@ export default function MailHtmlFrame({ email, title, className }: {
     observer.observe(root, { attributes: true, attributeFilter: ['class'] });
     return () => observer.disconnect();
   }, []);
-  const palette = isDark
+  const normal = email.html_display_mode === 'normal';
+  const palette = normal && isDark
     ? { foreground: '#e5e7eb', muted: '#9ca3af', border: '#4b5563', link: '#93c5fd' }
     : { foreground: '#1f2937', muted: '#4b5563', border: '#d1d5db', link: '#2563eb' };
-  const srcDoc = `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src http: https:; font-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><style>html,body{background:transparent}body{margin:0;color:${palette.foreground};font:14px/1.6 system-ui,sans-serif;overflow-wrap:anywhere}img{max-width:100%;height:auto}pre{white-space:pre-wrap}a{color:${palette.link}}blockquote{border-left:3px solid ${palette.border};margin:.5rem 0;padding:.25rem 0 .25rem 1rem;color:${palette.muted}}blockquote blockquote{margin:.5rem 0}</style></head><body>${html}</body></html>`;
-  useEffect(() => {
+  const background = normal ? 'transparent' : '#fff';
+  const srcDoc = `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src http: https:; font-src 'none'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><style>html,body{background:${background}}body{margin:0;color:${palette.foreground};font:14px/1.6 system-ui,sans-serif;overflow-wrap:anywhere}img{max-width:100%;height:auto}pre{white-space:pre-wrap}a{color:${palette.link}}font[size="1"]{font-size:11px;color:${palette.muted}}blockquote{border-left:3px solid ${palette.border};margin:.5rem 0;padding:.25rem 0 .25rem 1rem;color:${palette.muted}}blockquote blockquote{margin:.5rem 0}</style></head><body>${html}</body></html>`;
+  const onFrameLoad = () => {
+    stopObserving.current();
+    stopObserving.current = () => {};
     const frame = frameRef.current;
     const doc = frame?.contentDocument;
     if (!frame || !doc?.documentElement || !doc.body) return;
 
     const resize = () => {
       const contentHeight = Math.ceil(Math.max(doc.body.scrollHeight, doc.body.getBoundingClientRect().height));
-      frame.style.height = `${Math.min(contentHeight, 800)}px`;
+      frame.style.height = `${Math.min(Math.max(contentHeight, 48), 1200)}px`;
     };
     const observer = new ResizeObserver(resize);
     observer.observe(doc.documentElement);
     observer.observe(doc.body);
     doc.addEventListener('load', resize, true);
-    resize();
-    return () => {
+    stopObserving.current = () => {
       observer.disconnect();
       doc.removeEventListener('load', resize, true);
     };
-  }, [html, isDark]);
-  return <iframe ref={frameRef} title={title} className={className} sandbox="allow-same-origin" referrerPolicy="no-referrer" srcDoc={srcDoc} />;
+    resize();
+  };
+  return <iframe ref={frameRef} title={title} className={className} style={{ height: 48 }} onLoad={onFrameLoad} sandbox="allow-same-origin" referrerPolicy="no-referrer" srcDoc={srcDoc} />;
 }

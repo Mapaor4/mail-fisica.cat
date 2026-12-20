@@ -37,10 +37,12 @@ export interface Email {
   subject: string;
   body: string;
   html_body?: string;
+  html_display_mode?: 'normal' | 'designed';
   received_at?: string;
   sent_at?: string;
   created_at: string;
   is_read: boolean;
+  is_starred: boolean;
   is_pinned: boolean;
   folder?: 'inbox' | 'trash' | 'archived';
   type: 'incoming' | 'outgoing';

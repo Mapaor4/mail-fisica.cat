@@ -107,10 +107,12 @@ CREATE TABLE IF NOT EXISTS public.conversations (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
   is_pinned boolean NOT NULL DEFAULT false,
+  is_priority boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (user_id, id)
 );
+ALTER TABLE public.conversations ADD COLUMN IF NOT EXISTS is_priority boolean NOT NULL DEFAULT false;
 CREATE TABLE IF NOT EXISTS public.emails (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
@@ -136,6 +138,7 @@ CREATE TABLE IF NOT EXISTS public.emails (
   sent_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   is_read boolean NOT NULL DEFAULT false,
+  is_starred boolean NOT NULL DEFAULT false,
   folder text NOT NULL DEFAULT 'inbox' CHECK (folder IN ('inbox','trash','archived')),
   type text NOT NULL CHECK (type IN ('incoming','outgoing')),
   UNIQUE (user_id, id),
@@ -145,6 +148,7 @@ CREATE TABLE IF NOT EXISTS public.emails (
   CHECK (jsonb_typeof(recipients) = 'object'),
   CHECK (jsonb_typeof(attachments) = 'array')
 );
+ALTER TABLE public.emails ADD COLUMN IF NOT EXISTS is_starred boolean NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS emails_owner_conversation ON public.emails(user_id,conversation_id);
 CREATE INDEX IF NOT EXISTS emails_owner_folder ON public.emails(user_id,folder,created_at DESC);
 CREATE INDEX IF NOT EXISTS emails_owner_message_id ON public.emails(user_id,normalized_message_id)
@@ -297,6 +301,8 @@ BEGIN
   v_drop := CASE WHEN v_keep = p_a THEN p_b ELSE p_a END;
   UPDATE public.conversations SET is_pinned = is_pinned OR
     (SELECT is_pinned FROM public.conversations WHERE user_id = p_owner AND id = v_drop),
+    is_priority = is_priority OR
+    (SELECT is_priority FROM public.conversations WHERE user_id = p_owner AND id = v_drop),
     updated_at = now() WHERE user_id = p_owner AND id = v_keep;
   UPDATE public.emails SET conversation_id = v_keep WHERE user_id = p_owner AND conversation_id = v_drop;
   UPDATE public.conversation_redirects SET conversation_id = v_keep
