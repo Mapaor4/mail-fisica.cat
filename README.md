@@ -2,14 +2,18 @@
 
 A minimalistic, modern email dashboard for sending and receiving mails at a custom domain for free. Using SMTP2GO, ForwardEmail, Neon Database and Cloudflare.
 
-![](/public/screenshots/inbox.png)
+![](/public/screenshots/inbox-page.png)
 
 <details>
 <summary>More screenshots</summary>
 
-![](/public/screenshots/compose.png)
+![](/public/screenshots/sent-page.png)
 
-![](/public/screenshots/settings.png)
+![](/public/screenshots/compose-page.png)
+
+![](/public/screenshots/settings-page.png)
+
+![](/public/screenshots/cerca-page.png)
 
 ![](/public/screenshots/login.png)
 
@@ -18,8 +22,6 @@ A minimalistic, modern email dashboard for sending and receiving mails at a cust
 All pages have a dark mode available as well.
 
 ![](/public/screenshots/singin-dark.png)
-
-![](/public/screenshots/sent-dark.png)
 
 The design is also adapted for mobile
 
@@ -45,20 +47,26 @@ There are admin pages as well, for managing users and alias and for monitoring t
 
 ![](/public/screenshots/user-management.png)
 
-![](/public/screenshots/alias-management.png)
+![](/public/screenshots/alias-management-page.png)
 
 ![](/public/screenshots/monitor.png)
 
-![](/public/screenshots/env-health.png)
+![](/public/screenshots/health-env-page.png)
 
-The whole app can use a deployment-wide appearance, configured with `APP_APPEARANCE`:
+The whole app can use a deployment-wide appearance, configured with `APP_APPEARANCE`. You can also create your own.
 
-- `default` — the familiar blue, neutral interface.
-- `slate` — a denser, crisp workspace with compact rows.
-- `linen` — warm paper tones and restrained editorial typography.
-- `harbor` — a polished, balanced everyday-mail workspace.
-- `writer` — minimal chrome and a clean, typography-led reading experience.
-- `soft` — rounded surfaces with a gentle purple accent.
+- `default`
+    ![](/public/screenshots/default-1.png)
+- `slate`
+    ![](/public/screenshots/slate-1.png)
+- `linen`
+    ![](/public/screenshots/linen-1.png)
+- `soft`
+    ![](/public/screenshots/soft-1.png)
+- `harbor`
+    ![](/public/screenshots/harbor-1.png)
+- `writer`
+    ![](/public/screenshots/writer-1.png)
 
 </details>
 
@@ -170,8 +178,8 @@ Besides that in the Neon Consosle > Better Auth right click the admin@yourdomain
 ### 6. Optional steps
 
 - Setting up Resend following the [RESEND_GUIDE](RESEND_GUIDE.md).
-- Securing our email with SPF+DKIM+DMARC by following the [DMARC_GUIDE](DMARC_GUIDE.md)
-- Personalizing our Web App icon and name following [PWA_GUIDE](PWA_GUIDE.md)
+- Enhancing mail security with SPF+DKIM+DMARC by following the [DMARC_GUIDE](DMARC_GUIDE.md)
+- Personalizing the Web App icon and name following [PWA_GUIDE](PWA_GUIDE.md#configure-the-pwa)
 - If you want to use a language different than english, spanish or catalan, you'll need to to translate it yourself by creating the necessary translations inside `src/messages/your-locale/` (eg: `fr`) and and then update `src/i18n/config.ts` and `src/i18n/request.ts` accordingly. Then set the `APP_LOCALE` environment variable to that value.
 - If you want to use a different app look, create an appearance CSS file under `src/app/appearances`, import it in `src/app/globals.css`, add it to `src/lib/appearance.ts` and `tests/appearance.test.mjs`, then set the `APP_APPEARANCE` environment variable. You can define a custom color palette, css rules, spacing, layout, custom font and even custom icons. See the existing apperances for reference. To use a local font put the bundled font files in `public/fonts/`.
 
