@@ -10,7 +10,7 @@ import TextAlign from '@tiptap/extension-text-align';
 import { DOMSerializer } from '@tiptap/pm/model';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
-import { AlignCenter, AlignLeft, AlignRight, Bold, Braces, CircleMinus, CirclePlus, Code2, Heading1, Heading2, Heading3, Image as ImageIcon, Italic, Link as LinkIcon, List, ListOrdered, MessageSquareQuote, Redo2, Strikethrough, Type, Underline as UnderlineIcon, Undo2 } from 'lucide-react';
+import { AlignCenter, AlignLeft, AlignRight, Bold, Braces, CircleMinus, CirclePlus, Code2, Heading1, Heading2, Heading3, Image as ImageIcon, Italic, Link as LinkIcon, List, ListOrdered, MessageSquareQuote, Redo2, SquareAxisHorizontal, Strikethrough, Type, Underline as UnderlineIcon, Undo2 } from 'lucide-react';
 
 type ComposeRichTextEditorProps = {
   value: string;
@@ -173,8 +173,8 @@ export default function ComposeRichTextEditor({ value, onChangeAction, disabled 
 
   const currentAlignment = editor.getAttributes('paragraph').textAlign || editor.getAttributes('heading').textAlign || 'left';
   const nextAlignment = currentAlignment === 'left' ? 'center' : currentAlignment === 'center' ? 'right' : 'left';
-  const AlignmentIcon = nextAlignment === 'left' ? AlignLeft : nextAlignment === 'center' ? AlignCenter : AlignRight;
-  const alignmentLabel = t(`align${nextAlignment.charAt(0).toUpperCase()}${nextAlignment.slice(1)}`);
+  const AlignmentIcon = currentAlignment === 'left' ? AlignLeft : currentAlignment === 'center' ? AlignCenter : AlignRight;
+  const alignmentLabel = t(`align${currentAlignment.charAt(0).toUpperCase()}${currentAlignment.slice(1)}`);
   void alignmentVersion;
 
   const actions: ToolbarAction[] = [
@@ -199,6 +199,7 @@ export default function ComposeRichTextEditor({ value, onChangeAction, disabled 
     { id: 'heading1', label: t('heading1'), icon: Heading1, active: editor.isActive('heading', { level: 1 }), run: () => editor.chain().focus().toggleHeading({ level: 1 }).run() },
     { id: 'heading2', label: t('heading2'), icon: Heading2, active: editor.isActive('heading', { level: 2 }), run: () => editor.chain().focus().toggleHeading({ level: 2 }).run() },
     { id: 'heading3', label: t('heading3'), icon: Heading3, active: editor.isActive('heading', { level: 3 }), run: () => editor.chain().focus().toggleHeading({ level: 3 }).run() },
+    { id: 'divider', label: t('divider'), icon: SquareAxisHorizontal, run: () => editor.chain().focus().setHorizontalRule().run() },
     { id: 'bulletList', label: t('bulletList'), icon: List, active: editor.isActive('bulletList'), run: () => editor.chain().focus().toggleBulletList().run() },
     { id: 'numberedList', label: t('numberedList'), icon: ListOrdered, active: editor.isActive('orderedList'), run: () => editor.chain().focus().toggleOrderedList().run() },
     { id: 'codeBlock', label: t('codeBlock'), icon: Braces, active: editor.isActive('codeBlock'), run: () => {
@@ -268,7 +269,7 @@ export default function ComposeRichTextEditor({ value, onChangeAction, disabled 
   return <div className="overflow-hidden rounded-lg border border-control-border bg-surface transition-all focus-within:border-transparent focus-within:ring-2 focus-within:ring-search-focus dark:border-border-strong dark:bg-surface-raised">
     <div className="flex flex-wrap gap-0.5 bg-surface-raised p-1 dark:bg-surface-raised sm:gap-1 sm:p-2" role="toolbar" aria-label={t('toolbarLabel')}>
       {toolbarButton(action('clearFormatting'))}
-      {(showMoreTools ? ['bold', 'italic', 'underline', 'strikethrough', 'inlineCode', 'link', 'insertImage', 'heading1', 'heading2', 'heading3', 'bulletList', 'numberedList', 'codeBlock', 'blockquote', 'alignment'] : primaryIds).map(id => toolbarButton(action(id)))}
+      {(showMoreTools ? ['bold', 'italic', 'underline', 'strikethrough', 'inlineCode', 'link', 'insertImage', 'heading1', 'heading2', 'heading3', 'divider', 'bulletList', 'numberedList', 'codeBlock', 'blockquote', 'alignment'] : primaryIds).map(id => toolbarButton(action(id)))}
       <button type="button" onMouseDown={event => event.preventDefault()} onClick={() => setShowMoreTools(open => !open)} aria-label={t(showMoreTools ? 'hideMoreTools' : 'showMoreTools')} aria-expanded={showMoreTools} title={t(showMoreTools ? 'hideMoreTools' : 'showMoreTools')} className="inline-flex h-9 w-9 items-center justify-center rounded-md p-0 text-muted transition-colors hover:bg-surface hover:text-foreground dark:hover:bg-border-strong dark:hover:text-control">
         {showMoreTools ? <CircleMinus className="h-4 w-4" aria-hidden="true" /> : <CirclePlus className="h-4 w-4" aria-hidden="true" />}
       </button>
