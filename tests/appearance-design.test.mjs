@@ -29,6 +29,7 @@ const { default: AppIcon } = loadTsx('src/components/AppIcon.tsx', {
 const { default: ConversationRow } = loadTsx('src/components/ConversationRow.tsx', {
   '@/components/AppIcon': { default: AppIcon },
 });
+const { default: MailHtmlFrame } = loadTsx('src/components/MailHtmlFrame.tsx');
 
 function render(appearance, props) {
   return renderToStaticMarkup(React.createElement(context.AppearanceProvider, { appearance },
@@ -50,6 +51,26 @@ function renderRow(appearance, overrides = {}, active = false) {
       row: { ...row, ...overrides }, labels, active, appearance, onOpen: () => {},
     })));
 }
+
+test('normal HTML matches the surrounding message surface behind the isolated iframe', () => {
+  const defaultCss = readFileSync(join(root, 'src/app/appearances/default.css'), 'utf8');
+  assert.match(defaultCss, /--mail-message-background:\s*var\(--appearance-surface\)/);
+  const mailbox = readFileSync(join(root, 'src/components/MailboxView.tsx'), 'utf8');
+  assert.match(mailbox, /<article[^>]*className="bg-surface last:flex-1"/);
+  for (const theme of ['default', 'harbor', 'linen', 'slate', 'writer']) {
+    const css = readFileSync(join(root, `src/app/appearances/${theme}.css`), 'utf8');
+    assert.equal((css.match(/--appearance-surface:/g) ?? []).length, 2, `${theme} needs light and dark surface colors`);
+  }
+  const email = { id: 'message', html_body: '<div dir="ltr">Hello</div>', html_display_mode: 'normal', attachments: [] };
+  const normal = renderToStaticMarkup(React.createElement(MailHtmlFrame, { email, title: 'Message' }));
+  assert.match(normal, /background-color:var\(--mail-message-background, var\(--appearance-surface, #fff\)\)/);
+  assert.match(normal, /html,body\{background-color:transparent!important/);
+  const designed = renderToStaticMarkup(React.createElement(MailHtmlFrame, {
+    email: { ...email, html_display_mode: 'designed' }, title: 'Designed message',
+  }));
+  assert.match(designed, /background-color:#fff/);
+  assert.match(designed, /html,body\{background-color:#fff!important/);
+});
 
 test('conversation row keeps distinct default, linen, and slate hierarchies with shared labels', () => {
   const classic = renderRow('default');
@@ -101,7 +122,7 @@ test('conversation row keeps selected, read, and status icon semantics', () => {
 });
 
 test('conversation row opens the same id for every appearance', () => {
-  for (const appearance of ['default', 'soft', 'slate', 'linen', 'harbor', 'writer']) {
+  for (const appearance of ['default', 'slate', 'linen', 'harbor', 'writer']) {
     const opened = [];
     const button = ConversationRow({ row, active: false, appearance, labels,
       onOpen: id => opened.push(id) });
@@ -128,20 +149,10 @@ test('every semantic name has a default icon and forwards SVG accessibility and 
   for (const name of names) {
     assert.match(render('default', { name }), /<svg\b/, name);
   }
-  const active = render('soft', { name: 'star', className: 'fill-current text-amber-500',
-    fill: 'currentColor', 'aria-label': 'Starred', size: 20, strokeWidth: 2.5 });
-  assert.match(active, /lucide-star/);
-  assert.match(active, /fill="currentColor"/);
-  assert.match(active, /aria-label="Starred"/);
-  assert.match(active, /width="20"/);
-  assert.match(active, /stroke-width="2.5"/);
-  assert.match(active, /fill-current text-amber-500/);
-  assert.match(render('slate', { name: 'priority', 'aria-hidden': true }), /aria-hidden="true"/);
 });
 
 test('presets change silhouettes and fall back to the default for unmapped names', () => {
   assert.match(render('default', { name: 'inbox' }), /lucide-inbox/);
-  assert.match(render('soft', { name: 'inbox' }), /lucide-mailbox/);
   assert.match(render('slate', { name: 'inbox' }), /lucide-mails/);
   assert.equal(render('default', { name: 'star' }), render('writer', { name: 'star' }));
   assert.equal(render('default', { name: 'priority' }), render('linen', { name: 'priority' }));

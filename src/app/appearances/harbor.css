@@ -49,29 +49,29 @@
 }
 
 :root.dark[data-appearance="harbor"] {
-  --appearance-canvas: #131c27;
-  --appearance-surface: #1b2735;
-  --appearance-surface-raised: #253548;
+  --appearance-canvas: #17191d;
+  --appearance-surface: #1e2024;
+  --appearance-surface-raised: #282a2f;
   --appearance-foreground: #edf3f8;
   --appearance-muted: #ced9e4;
-  --appearance-subtle: #aab9c8;
-  --appearance-dim: #8fa1b3;
-  --appearance-border: #334456;
-  --appearance-border-strong: #465b70;
+  --appearance-subtle: #aeb3ba;
+  --appearance-dim: #858b93;
+  --appearance-border: #35383e;
+  --appearance-border-strong: #484c54;
   --appearance-accent: #83b8ed;
   --appearance-accent-hover: #acd0f3;
-  --appearance-accent-foreground: #122b43;
-  --appearance-accent-soft: #223d58;
+  --appearance-accent-foreground: #ffffff;
+  --appearance-accent-soft: #28323e;
   --appearance-accent-soft-foreground: #c6e1fb;
   --appearance-control: #d7e2ec;
-  --appearance-control-surface: #253548;
-  --appearance-control-border: #465b70;
-  --appearance-control-hover: #334456;
-  --appearance-accent-subtle: #223d58;
+  --appearance-control-surface: #282a2f;
+  --appearance-control-border: #484c54;
+  --appearance-control-hover: #35383e;
+  --appearance-accent-subtle: #28323e;
   --appearance-accent-strong: #acd0f3;
-  --appearance-scrollbar-track: #1b2735;
-  --appearance-scrollbar-thumb: #465b70;
-  --appearance-scrollbar-thumb-hover: #8fa1b3;
+  --appearance-scrollbar-track: #1e2024;
+  --appearance-scrollbar-thumb: #484c54;
+  --appearance-scrollbar-thumb-hover: #858b93;
   --appearance-prose: #ced9e4;
   --appearance-link: #acd0f3;
   --appearance-focus: #83b8ed;
@@ -79,6 +79,7 @@
   --appearance-search-focus: #83b8ed;
   --appearance-search-action: #285f9e;
   --appearance-search-action-hover: #3678bd;
+  --appearance-accent-foreground: #ffffff;
   --appearance-overlay: rgb(3 8 14 / 0.6);
 }
 
@@ -94,7 +95,7 @@
 }
 
 :root[data-appearance="harbor"] .appearance-sidebar-section {
-  padding-block: 0.625rem;
+  padding-block: 0.5rem;
 }
 
 :root[data-appearance="harbor"] .appearance-sidebar-link {
@@ -117,7 +118,7 @@
 
 :root[data-appearance="harbor"] .appearance-sidebar-footer {
   margin-top: 1rem;
-  padding: 1rem 0.75rem 0;
+  padding: 1rem 0.75rem 0.75rem;
   border-top: 1px solid var(--appearance-border);
   color: var(--appearance-subtle);
   font-size: 0.8125rem;
@@ -168,6 +169,10 @@
 
 :root[data-appearance="harbor"] .appearance-mail-detail :is(.appearance-mail-subject, article > div) {
   padding-inline: var(--appearance-mail-detail-padding-x);
+}
+
+:root[data-appearance="harbor"] .appearance-mail-detail article:has(> div > button[aria-expanded="false"]) > div {
+  opacity: 0.65;
 }
 
 :root[data-appearance="harbor"] .appearance-mail-subject {
@@ -245,6 +250,58 @@
 :root[data-appearance="harbor"] .appearance-form-field:not(input):not(textarea) {
   padding-bottom: 0;
   border-bottom: 0;
+}
+
+:root[data-appearance="harbor"] .appearance-danger-zone {
+  border-color: #c78f8f;
+}
+
+:root[data-appearance="harbor"] .appearance-danger-heading {
+  color: #9f4d4d;
+}
+
+:root[data-appearance="harbor"] .appearance-danger-action {
+  background: #a34e4e;
+  color: #fff;
+}
+
+:root[data-appearance="harbor"] .appearance-danger-action:hover {
+  background: #8d3f3f;
+}
+
+:root[data-appearance="harbor"] .appearance-danger-warning {
+  background: #f9eeee;
+  border-color: #dfbdbd;
+}
+
+:root[data-appearance="harbor"] :is(.appearance-danger-warning-title, .appearance-danger-warning-text) {
+  color: #844141;
+}
+
+:root.dark[data-appearance="harbor"] .appearance-danger-zone {
+  border-color: #744e4e;
+}
+
+:root.dark[data-appearance="harbor"] .appearance-danger-heading {
+  color: #c58a8a;
+}
+
+:root.dark[data-appearance="harbor"] .appearance-danger-action {
+  background: #713e3e;
+  color: #f5eeee;
+}
+
+:root.dark[data-appearance="harbor"] .appearance-danger-action:hover {
+  background: #895050;
+}
+
+:root.dark[data-appearance="harbor"] .appearance-danger-warning {
+  background: #302525;
+  border-color: #744e4e;
+}
+
+:root.dark[data-appearance="harbor"] :is(.appearance-danger-warning-title, .appearance-danger-warning-text) {
+  color: #d4a3a3;
 }
 
 :root[data-appearance="harbor"] .appearance-data-table {

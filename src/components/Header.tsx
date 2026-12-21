@@ -30,7 +30,6 @@ export default function Header({
   const { toggleTheme } = useTheme();
   const t = useTranslations('Dashboard');
 
-  console.log('Header rendered');
 
   return (
     <header className="appearance-page-header bg-surface border-b border-outline px-4 sm:px-6 lg:px-8 py-3 sm:py-4 flex items-center justify-between">
@@ -82,10 +81,7 @@ export default function Header({
         
         {/* CSS-only theme toggle - both icons rendered, CSS controls visibility */}
         <button
-          onClick={() => {
-            console.log('Theme button clicked!');
-            toggleTheme();
-          }}
+          onClick={toggleTheme}
           className="appearance-header-button appearance-icon-control p-2 text-control bg-control-surface border border-control-border hover:bg-control-hover transition-colors"
           aria-label={t('header.toggleTheme')}
         >

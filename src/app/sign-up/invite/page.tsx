@@ -1,7 +1,12 @@
-import Image from 'next/image';
+import OrganizationLogo from '@/components/OrganizationLogo';
 import { getTranslations } from 'next-intl/server';
 import SignUpForm from '../SignUpForm';
-import { organizationLogoSvgPath, shouldShowOrganizationLogo } from '@/lib/branding';
+import {
+  organizationLogoDarkPath,
+  organizationLogoLightPath,
+  shouldShowOrganizationLogo,
+  shouldUseBiggerOrganizationLogo,
+} from '@/lib/branding';
 
 const APEX_DOMAIN = process.env.NEXT_PUBLIC_APEX_DOMAIN || 'example.com';
 
@@ -11,19 +16,19 @@ export default async function InviteSignUpPage() {
   return (
     <div className="min-h-screen bg-linear-to-br from-accent-soft to-surface-raised dark:from-canvas dark:to-surface flex items-center justify-center p-4">
       <div className="max-w-md w-full">
-        <div className="text-center mb-8">
+        <div className="text-center mb-4">
           {shouldShowOrganizationLogo && (
-            <Image
-              src={organizationLogoSvgPath}
+            <OrganizationLogo
+              darkPath={organizationLogoDarkPath}
+              lightPath={organizationLogoLightPath}
               alt={t('organizationLogo', { domain: APEX_DOMAIN })}
               width={240}
               height={72}
-              className="h-14 w-auto mx-auto mb-4"
-              priority
+              className={`${shouldUseBiggerOrganizationLogo ? 'h-24' : 'h-14'} w-auto mx-auto mb-0`}
             />
           )}
-          <h1 className="text-4xl font-bold text-foreground mb-2">{APEX_DOMAIN}</h1>
-          <p className="text-muted dark:text-subtle">{t('invitedSignUpSubtitle')}</p>
+          {!shouldUseBiggerOrganizationLogo && <h1 className="text-4xl font-bold text-foreground mb-2">{APEX_DOMAIN}</h1>}
+          {!shouldUseBiggerOrganizationLogo && <p className="text-muted dark:text-subtle">{t('invitedSignUpSubtitle')}</p>}
         </div>
         <SignUpForm invitationMode />
       </div>
