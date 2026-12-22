@@ -345,22 +345,25 @@ export default function AliasManagementPage() {
                 </button>
               )}
             </div>
-            <form onSubmit={saveRule} className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] md:items-end">
-              <div>
+            <form onSubmit={saveRule} className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] md:items-end">
+              <div className="min-w-0">
                 <label htmlFor="alias-name" className="mb-1 block text-sm font-medium text-control dark:text-muted">{t('aliases.alias')}</label>
-                <div className="flex rounded-[var(--appearance-panel-radius)] border border-control-border">
+                <div className="flex min-w-0 overflow-hidden rounded-[var(--appearance-panel-radius)] border border-control-border focus-within:border-[var(--appearance-search-focus)]">
                   <input
                     id="alias-name"
                     value={aliasInput}
                     onChange={(event) => setAliasInput(event.target.value.toLowerCase())}
                     disabled={isSaving || !!editingAlias}
                     placeholder={t('aliases.aliasPlaceholder')}
-                    className="min-w-0 flex-1 rounded-l-[var(--appearance-panel-radius)] bg-transparent px-3 py-2 text-foreground outline-none max-sm:py-1.5 max-sm:text-sm dark:text-foreground"
+                    className="min-w-0 flex-1 border-0 bg-transparent px-3 py-2 text-foreground outline-none max-sm:py-1.5 max-sm:text-sm dark:text-foreground"
                   />
-                  <span className="flex items-center rounded-r-[var(--appearance-panel-radius)] bg-canvas px-3 text-sm text-subtle dark:bg-surface-raised dark:text-muted">@{apexDomain || '…'}</span>
+                  <span className="flex shrink-0 items-center border-l border-control-border bg-canvas px-3 text-sm text-subtle dark:border-border dark:bg-surface-raised dark:text-muted">@{apexDomain || '…'}</span>
                 </div>
+                {normalizedAlias && isSimpleForwardingAlias(normalizedAlias) && !aliasIsAvailable && (
+                  <p className="mt-1 text-xs text-red-700 dark:text-red-300">{t('aliases.aliasUnavailable')}</p>
+                )}
               </div>
-              <div>
+              <div className="min-w-0">
                 <label htmlFor="alias-recipients" className="mb-1 block text-sm font-medium text-control dark:text-muted">{t('aliases.recipients')}</label>
                 <textarea
                   id="alias-recipients"
@@ -369,7 +372,7 @@ export default function AliasManagementPage() {
                   disabled={isSaving}
                   rows={3}
                   placeholder={t('aliases.recipientPlaceholder', { domain: apexDomain || 'yourdomain.com' })}
-                  className="w-full rounded-[var(--appearance-panel-radius)] border border-border-strong bg-transparent px-3 py-2 text-foreground outline-none focus:border-[var(--appearance-search-focus)] max-sm:h-20 max-sm:py-1.5 max-sm:text-sm dark:border-control-border dark:text-foreground"
+                  className="block w-full min-w-0 max-w-full rounded-[var(--appearance-panel-radius)] bg-transparent px-3 py-2 text-foreground outline-none max-sm:h-20 max-sm:py-1.5 max-sm:text-sm dark:text-foreground"
                 />
               </div>
               <div className="flex flex-wrap gap-2 md:flex-col">
