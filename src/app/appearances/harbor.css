@@ -132,11 +132,17 @@
 }
 
 :root[data-appearance="harbor"] .appearance-sidebar-footer {
+  --appearance-sidebar-footer-padding-inline: var(--appearance-nav-padding);
   margin-top: 1rem;
-  padding: 1rem 0.75rem 0.75rem;
+  text-align: center;
+  padding-block: 1rem 0.75rem;
   border-top: 1px solid var(--appearance-border);
   color: var(--appearance-subtle);
   font-size: 0.8125rem;
+}
+
+:root[data-appearance="harbor"] .appearance-sidebar-signout {
+  justify-content: center;
 }
 
 :root[data-appearance="harbor"] .appearance-mail-list {
@@ -160,6 +166,9 @@
   background: var(--appearance-accent-soft);
 }
 
+:root[data-appearance="harbor"] .appearance-mail-row:not([data-unread="true"]):not([aria-current="true"]):not([aria-selected="true"]):not([data-active="true"]) :is(.appearance-mail-meta, .appearance-mail-subject, .appearance-mail-preview) {
+  color: color-mix(in srgb, var(--appearance-foreground) 92%, var(--appearance-surface));
+}
 
 :root[data-appearance="harbor"] .appearance-mail-row:is([aria-current="true"], [aria-selected="true"], [data-active="true"]) {
   background: var(--appearance-accent-soft);
@@ -190,6 +199,9 @@
   padding-inline: var(--appearance-mail-detail-padding-x);
 }
 
+:root[data-appearance="harbor"] .appearance-mail-detail article:has(> div > button[aria-expanded="false"]) > div {
+  opacity: 0.45;
+}
 
 :root[data-appearance="harbor"] .appearance-mail-subject {
   font-size: 1rem;
