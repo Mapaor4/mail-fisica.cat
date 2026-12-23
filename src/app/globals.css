@@ -75,6 +75,8 @@ body {
 }
 
 .appearance-search-input {
+  appearance: none;
+  -webkit-appearance: none;
   padding: 0.5rem 1rem;
   border-radius: var(--appearance-panel-radius);
 }
@@ -193,6 +195,12 @@ body {
   * {
     transition-duration: 0s;
   }
+}
+
+/* Keep mark colors visible while browser text selection is active. */
+.compose-rich-text-editor mark::selection {
+  background-color: inherit;
+  color: inherit;
 }
 
 /* Prose styles for email content */
