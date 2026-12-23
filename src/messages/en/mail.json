@@ -72,9 +72,9 @@
         "highlightColorDefault": "Remove highlight",
         "recentColors": "Recent colors",
         "currentColor": "Current color",
-        "lightColors": "Colors for light backgrounds",
-        "darkColors": "Colors for dark backgrounds",
-        "colorNames": { "default": "Default", "gray": "Gray", "brown": "Brown", "orange": "Orange", "yellow": "Yellow", "green": "Green", "blue": "Blue", "purple": "Purple", "pink": "Pink", "red": "Red" },
+        "lightColors": "Colors for dark backgrounds",
+        "darkColors": "Colors for light backgrounds",
+        "colorNames": { "default": "Black", "gray": "Gray", "brown": "Brown", "orange": "Orange", "yellow": "Yellow", "green": "Green", "blue": "Blue", "purple": "Purple", "pink": "Pink", "red": "Red" },
         "codeBlock": "Code block",
 
         "heading1": "Heading 1",
