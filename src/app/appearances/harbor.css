@@ -17,6 +17,7 @@
   --appearance-control: #34485e;
   --appearance-control-surface: #ffffff;
   --appearance-control-border: #c2cedb;
+  --appearance-focus-border-width: 2px;
   --appearance-control-hover: #f1f5f9;
   --appearance-accent-subtle: #e6f0fb;
   --appearance-accent-strong: #214f82;
@@ -121,6 +122,7 @@
 
 :root[data-appearance="harbor"] .appearance-sidebar-toggle {
   padding: 0.625rem 0.75rem;
+  color: var(--appearance-muted);
   font-size: 0.875rem;
   font-weight: 500;
 }
