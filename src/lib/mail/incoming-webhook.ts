@@ -8,6 +8,7 @@ import { authenticateIncoming, WebhookAuthUnavailableError } from '@/lib/mail/we
 import { ingestMail, MailError, mailErrorResponse, readMailBody } from '@/lib/mail/service';
 import { isPushConfigured, isStalePushSubscriptionError, sendPushNotification, type PushSubscriptionRecord } from '@/lib/push';
 import { validateEmailAttachments } from '@/lib/email-attachments';
+import { getEmailAttachmentPolicy } from '@/lib/mail/attachment-policy';
 
 
 async function notify(owner: string, email: Record<string, unknown>) {
@@ -64,7 +65,9 @@ export async function handleIncomingWebhook(request: Request, token: string | nu
 
     stage = 'validate_payload';
     if (Buffer.byteLength(parsed.body) + Buffer.byteLength(parsed.html_body) > 4 * 1024 * 1024) throw new MailError('Message body too large', 413);
-    const attachmentError = validateEmailAttachments(parsed.attachments.map(a => ({ size: a.bytes.length })));
+    const attachmentError = validateEmailAttachments(
+          parsed.attachments.map(a => ({ size: a.bytes.length })), getEmailAttachmentPolicy().maxIncomingBytes,
+        );
     if (attachmentError) throw new MailError('Incoming attachment budget exceeded', 413);
     const domain = process.env.NEXT_PUBLIC_APEX_DOMAIN?.replace(/\.$/, '').toLowerCase();
     if (!domain) throw new MailError('Incoming domain is not configured', 503);

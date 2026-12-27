@@ -20,7 +20,8 @@ function load({ sql, blob = {} }) {
   const exports = {};
   const mocks = {
     'server-only': {}, 'node:crypto': crypto, '@/lib/neon/server': { sql },
-    '@/lib/email-attachments': { MAX_EMAIL_ATTACHMENT_BYTES: 20 * 1024 * 1024, MAX_EMAIL_ATTACHMENT_COUNT: 10 },
+    '@/lib/email-attachments': { MAX_EMAIL_ATTACHMENT_COUNT: 10 },
+    '@/lib/mail/attachment-policy': { getEmailAttachmentPolicy: () => ({ maxOutgoingBytes: 20 * 1024 * 1024 }) },
     '@vercel/blob': blob,
   };
   vm.runInNewContext(outputText, {
@@ -95,16 +96,57 @@ test('reservation accepts 20 MiB, rejects overflow, and budgets 40 MiB staged', 
   assert.ok(query.values.includes(40 * 1024 * 1024));
 });
 
-test('shared attachment validation enforces the inclusive 20 MiB and 10-file ceilings', () => {
+test('attachment validation accepts the inclusive default or supplied ceiling and enforces the 10-file cap', () => {
   const source = fs.readFileSync(fileURLToPath(new URL('../src/lib/email-attachments.ts', import.meta.url)), 'utf8');
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } });
   const exports = {};
   vm.runInNewContext(outputText, { exports });
-  const max = 20 * 1024 * 1024;
-  assert.equal(exports.MAX_EMAIL_ATTACHMENT_BYTES, max);
-  assert.equal(exports.validateEmailAttachments([{ size: max }]), null);
-  assert.equal(exports.validateEmailAttachments([{ size: max + 1 }]), 'too-large');
+  const defaultMax = 4 * 1024 * 1024;
+  const cloudflareMax = 20 * 1024 * 1024;
+  assert.equal(exports.DEFAULT_EMAIL_ATTACHMENT_BYTES, defaultMax);
+  assert.equal(exports.CLOUDFLARE_EMAIL_ATTACHMENT_BYTES, cloudflareMax);
+  assert.equal(exports.validateEmailAttachments([{ size: defaultMax }]), null);
+  assert.equal(exports.validateEmailAttachments([{ size: defaultMax + 1 }]), 'too-large');
+  assert.equal(exports.validateEmailAttachments([{ size: cloudflareMax }], cloudflareMax), null);
+  assert.equal(exports.validateEmailAttachments([{ size: cloudflareMax + 1 }], cloudflareMax), 'too-large');
   assert.equal(exports.validateEmailAttachments(Array.from({ length: 11 }, () => ({ size: 0 }))), 'too-many');
+});
+
+test('20 MiB policy requires Cloudflare mode and all storage and ingress settings', () => {
+  const policyPath = fileURLToPath(new URL('../src/lib/mail/attachment-policy.ts', import.meta.url));
+  const { outputText: policyCode } = ts.transpileModule(fs.readFileSync(policyPath, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }, fileName: policyPath,
+  });
+  const cloudflareEnv = {
+    STORAGE_METHOD: 'cloudflare',
+    CLOUDFLARE_R2_ACCOUNT_ID: 'account',
+    CLOUDFLARE_R2_BUCKET: 'mail',
+    CLOUDFLARE_R2_ACCESS_KEY_ID: 'key',
+    CLOUDFLARE_R2_SECRET_ACCESS_KEY: 'secret',
+    CLOUDFLARE_INGRESS_URL: 'https://inbound.example.test',
+    CLOUDFLARE_INGRESS_SHARED_SECRET: 'shared-secret',
+  };
+  function getPolicy(env) {
+    const exports = {};
+    vm.runInNewContext(policyCode, {
+      exports, process: { env },
+      require(name) {
+        if (name === 'server-only') return {};
+        if (name === '@/lib/email-attachments') return {
+          DEFAULT_EMAIL_ATTACHMENT_BYTES: 4 * 1024 * 1024,
+          CLOUDFLARE_EMAIL_ATTACHMENT_BYTES: 20 * 1024 * 1024,
+        };
+        throw new Error(`Unexpected import: ${name}`);
+      },
+    });
+    return exports.getEmailAttachmentPolicy();
+  }
+  assert.equal(getPolicy({}).maxIncomingBytes, 4 * 1024 * 1024);
+  assert.equal(getPolicy({ ...cloudflareEnv, STORAGE_METHOD: 'vercel-blob' }).maxOutgoingBytes, 4 * 1024 * 1024);
+  assert.equal(getPolicy({ ...cloudflareEnv, CLOUDFLARE_INGRESS_SHARED_SECRET: '' }).maxIncomingBytes, 4 * 1024 * 1024);
+  assert.deepEqual(JSON.parse(JSON.stringify(getPolicy(cloudflareEnv))), {
+    storageMethod: 'cloudflare', maxIncomingBytes: 20 * 1024 * 1024, maxOutgoingBytes: 20 * 1024 * 1024,
+  });
 });
 
 test('staged upload authorization requires the owning user and exact reserved path', async () => {
